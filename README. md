@@ -1,0 +1,60 @@
+RoadSense AI — Road Accident Risk Prediction
+BTech PSP project (2026). Predicts accident risk from weather, road surface, traffic, visibility, speed limit and time of day, explains the top contributing factors, and shows hotspots and analytics.
+Data disclaimer: the model is trained on synthetic data and the hotspot list is demo data. Do not use it for real-world safety decisions. See "Using real data" below.
+Architecture
+frontend/   Static dashboard (HTML/CSS/vanilla JS). Works alone on GitHub Pages.
+backend/    FastAPI service + scikit-learn model (GradientBoosting).
+shared      backend/app/risk_weights.json is the source of truth for the rule-based
+            scorer; frontend/risk_weights.json is a copy (scripts/sync_weights.sh).
+Browser engine: the frontend can compute predictions itself with the transparent rule-based model, so GitHub Pages alone is a complete demo.
+ML engine: if API_URL is configured, predictions come from the trained model via the API; it falls back to the browser engine if the API is unreachable.
+Explainability: each prediction lists the top contributing factors with driver advice.
+Run locally
+# Backend + dashboard on one port
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m app.model                 # trains the model -> backend/models/
+uvicorn app.main:app --reload       # http://localhost:8000  (API docs at /docs)
+pytest                              # run the tests
+Frontend only (no backend): cd frontend && python -m http.server 5500, then open http://localhost:5500.
+Docker: docker compose up --build → http://localhost:8000
+Demo login: any username with a password of 4+ characters (e.g. admin / admin123). This is a UI demo, not real authentication.
+API
+Method
+Path
+Purpose
+GET
+/api/health
+status, version, engine (ml or rules)
+POST
+/api/predict
+risk probability, level, top factors
+GET
+/api/hotspots
+demo hotspot list
+GET
+/api/model
+engine and training metrics
+curl -X POST localhost:8000/api/predict -H 'content-type: application/json' \
+  -d '{"weather":"fog","surface":"wet","traffic":"high","road_type":"highway","visibility_m":300,"speed_limit_kph":80,"hour":22}'
+Deploy to GitHub
+Create an empty repo on GitHub, then:
+cd roadsense-ai
+git init -b main && git add . && git commit -m "Initial commit: RoadSense AI"
+git remote add origin https://github.com/<you>/roadsense-ai.git
+git push -u origin main
+Frontend (free): repo → Settings → Pages → Source: GitHub Actions. The Deploy frontend to GitHub Pages workflow publishes it at https://<you>.github.io/roadsense-ai/.
+CI: ci.yml runs lint, tests, JS syntax checks and a Docker build on every push/PR.
+Backend with the ML model (optional): deploy the Dockerfile to Render, Railway, Fly.io or Google Cloud Run (it honours $PORT). Then set a repo variable API_URL (Settings → Secrets and variables → Actions → Variables) to the backend URL and re-run the Pages workflow. Set CORS_ORIGINS on the backend to your Pages origin.
+Using real data
+Replace generate_dataset in backend/app/data.py with a loader for real records (accident reports joined with weather) using the same columns (weather, surface, traffic, road_type, visibility_m, speed_limit_kph, hour, accident), then run python -m app.model. For real data, labels need a proper negative-sampling strategy and the model should be calibrated and validated before any use.
+Project layout
+.github/workflows/   ci.yml, pages.yml
+backend/app/         main.py (API), model.py, risk.py, data.py, hotspots.json
+backend/tests/       pytest suite
+frontend/            index.html, app.js, styles.css, config.js
+scripts/             sync_weights.sh
+Dockerfile, docker-compose.yml
+License
+MIT
