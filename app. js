@@ -1,0 +1,162 @@
+/* RoadSense AI dashboard — vanilla JS, no build step. */
+(() => {
+  "use strict";
+  const API = (window.ROADSENSE_CONFIG && window.ROADSENSE_CONFIG.API_URL || "").replace(/\/$/, "");
+  const $ = (s, r = document) => r.querySelector(s);
+  const COLORS = { Low: "#3ecf8e", Moderate: "#f5c542", High: "#ff8a3d", Critical: "#ff4d5e" };
+  const ADVICE = {
+    weather: "Adverse weather: reduce speed and increase following distance.",
+    road_surface: "Poor road surface: avoid sudden braking and sharp steering.",
+    traffic: "Heavy traffic: stay alert for sudden stops and lane changes.",
+    night_driving: "Night driving: use headlights properly and avoid fatigue.",
+    low_visibility: "Low visibility: use fog lamps/low beam and slow down.",
+    speed: "High speed limit stretch: stay at or below the limit.",
+    road_type: "Road type adds baseline exposure: remain attentive.",
+  };
+  let W = null; // risk weights
+
+  /* ---------- local engine (mirrors backend/app/risk.py) ---------- */
+  const isNight = h => h >= 20 || h < 6;
+  function contributions(c) {
+    const deficit = Math.max(0, (W.visibility_reference_m - c.visibility_m) / 1000);
+    const steps = Math.max(0, (c.speed_limit_kph - 40) / 10);
+    return {
+      weather: W.weather[c.weather], road_surface: W.surface[c.surface],
+      traffic: W.traffic[c.traffic], road_type: W.road_type[c.road_type],
+      night_driving: isNight(c.hour) ? W.night : 0,
+      low_visibility: deficit * W.visibility_deficit_per_km,
+      speed: steps * W.speed_per_10kph_above_40,
+    };
+  }
+  const sigmoid = x => 1 / (1 + Math.exp(-x));
+  const levelFor = p => p < W.levels.low ? "Low" : p < W.levels.moderate ? "Moderate" : p < W.levels.high ? "High" : "Critical";
+  function explain(c) {
+    return Object.entries(contributions(c)).sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .filter(([, v]) => v > 0.15).map(([factor, impact]) => ({ factor, impact: +impact.toFixed(3), advice: ADVICE[factor] }));
+  }
+  function localPredict(c) {
+    const logit = W.intercept + Object.values(contributions(c)).reduce((a, b) => a + b, 0);
+    const p = sigmoid(logit);
+    return { risk_probability: +p.toFixed(4), risk_score: +(p * 100).toFixed(1), risk_level: levelFor(p), engine: "browser", factors: explain(c) };
+  }
+  async function predict(c) {
+    if (API) {
+      try {
+        const r = await fetch(API + "/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
+        if (r.ok) return await r.json();
+      } catch (_) { /* fall back to local engine */ }
+    }
+    return localPredict(c);
+  }
+
+  /* ---------- auth (demo only — NOT real security) ---------- */
+  function showApp(user) {
+    $("#login-view").hidden = true; $("#app-view").hidden = false; $("#whoami").textContent = user;
+  }
+  $("#login-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const u = $("#username").value.trim(), p = $("#password").value;
+    if (!u || p.length < 4) { const er = $("#login-error"); er.textContent = "Enter a username and a password of 4+ characters."; er.hidden = false; return; }
+    sessionStorage.setItem("rs_user", u); showApp(u); init();
+  });
+  $("#logout").addEventListener("click", () => { sessionStorage.removeItem("rs_user"); location.reload(); });
+
+  /* ---------- tabs ---------- */
+  $("#tabs").addEventListener("click", e => {
+    const t = e.target.dataset.tab; if (!t) return;
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b === e.target));
+    document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== "tab-" + t);
+    if (t === "hotspots") renderHotspots(); if (t === "analytics") renderAnalytics();
+  });
+
+  /* ---------- gauge ---------- */
+  function drawGauge(p, level) {
+    const a = Math.PI * (1 - p), cx = 100, cy = 100, r = 80;
+    const arc = (from, to, col) => {
+      const x1 = cx + r * Math.cos(Math.PI * (1 - from)), y1 = cy - r * Math.sin(Math.PI * (1 - from));
+      const x2 = cx + r * Math.cos(Math.PI * (1 - to)), y2 = cy - r * Math.sin(Math.PI * (1 - to));
+      return `<path d="M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}" stroke="${col}" stroke-width="14" fill="none"/>`;
+    };
+    const nx = cx + (r - 10) * Math.cos(a), ny = cy - (r - 10) * Math.sin(a);
+    $("#gauge").innerHTML = arc(0, .25, COLORS.Low) + arc(.25, .5, COLORS.Moderate) + arc(.5, .75, COLORS.High) + arc(.75, 1, COLORS.Critical) +
+      `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="#fff"/>
+       <text x="${cx}" y="${cy + 16}" text-anchor="middle" style="fill:#fff;font-size:14px;font-weight:700">${Math.round(p * 100)}%</text>`;
+  }
+
+  /* ---------- predict tab ---------- */
+  function fillSelect(name, options, def) {
+    const el = document.querySelector(`[name=${name}]`);
+    el.innerHTML = options.map(o => `<option value="${o}"${o === def ? " selected" : ""}>${o[0].toUpperCase() + o.slice(1)}</option>`).join("");
+  }
+  const readForm = () => {
+    const f = new FormData($("#predict-form"));
+    return { weather: f.get("weather"), surface: f.get("surface"), traffic: f.get("traffic"), road_type: f.get("road_type"),
+      visibility_m: +f.get("visibility_m"), speed_limit_kph: +f.get("speed_limit_kph"), hour: +f.get("hour") };
+  };
+  function show(res) {
+    drawGauge(res.risk_probability, res.risk_level);
+    const lvl = $("#risk-level"); lvl.textContent = res.risk_level + " risk"; lvl.className = "level lvl-" + res.risk_level;
+    $("#risk-score").textContent = `Risk score ${res.risk_score}/100`;
+    $("#engine-badge").textContent = "engine: " + res.engine;
+    const ul = $("#factors"); ul.replaceChildren();
+    if (!res.factors.length) { const li = document.createElement("li"); li.textContent = "No significant risk factors. Drive safely."; ul.append(li); }
+    res.factors.forEach(f => {
+      const li = document.createElement("li"), b = document.createElement("b");
+      b.textContent = f.factor.replace(/_/g, " "); li.append(b, document.createTextNode(f.advice)); ul.append(li);
+    });
+  }
+  $("#predict-form").addEventListener("submit", async e => { e.preventDefault(); show(await predict(readForm())); });
+  document.querySelector("[name=hour]").addEventListener("input", e => { $("#hour-out").textContent = String(e.target.value).padStart(2, "0") + ":00"; });
+
+  /* ---------- hotspots ---------- */
+  let hotspotData = null;
+  async function renderHotspots() {
+    if (!hotspotData) {
+      try { const r = await fetch((API || ".") + (API ? "/api/hotspots" : "/hotspots.json")); hotspotData = await r.json(); }
+      catch (_) { hotspotData = await (await fetch("hotspots.json")).json(); }
+    }
+    const hs = [...hotspotData.hotspots].sort((a, b) => b.risk - a.risk);
+    $("#hotspot-note").textContent = hotspotData._note || "";
+    const tb = $("#hotspot-table tbody"); tb.replaceChildren();
+    hs.forEach(h => {
+      const tr = document.createElement("tr"), lvl = levelFor(h.risk);
+      [h.name, h.incidents, null, h.main_factor.replace(/_/g, " ")].forEach((v, i) => {
+        const td = document.createElement("td");
+        if (i === 2) { const s = document.createElement("span"); s.className = "pill"; s.style.background = COLORS[lvl]; s.textContent = Math.round(h.risk * 100) + "%"; td.append(s); } else td.textContent = v;
+        tr.append(td);
+      }); tb.append(tr);
+    });
+    const lats = hs.map(h => h.lat), lons = hs.map(h => h.lon);
+    const [minLa, maxLa, minLo, maxLo] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+    const sx = lo => 30 + (lo - minLo) / ((maxLo - minLo) || 1) * 340, sy = la => 270 - (la - minLa) / ((maxLa - minLa) || 1) * 240;
+    $("#map").innerHTML = `<rect width="400" height="300" rx="10" fill="#101829"/>` + hs.map(h =>
+      `<circle cx="${sx(h.lon)}" cy="${sy(h.lat)}" r="${6 + h.incidents / 6}" fill="${COLORS[levelFor(h.risk)]}" fill-opacity=".7" stroke="#fff" stroke-opacity=".6"><title>${h.name}: ${h.incidents} incidents</title></circle>
+       <text x="${sx(h.lon) + 12}" y="${sy(h.lat) + 3}">${h.name.split(" ")[0]}</text>`).join("");
+  }
+
+  /* ---------- analytics ---------- */
+  function barChart(sel, items) {
+    const max = 100, w = 400, h = 220, pad = 30, bw = (w - pad * 2) / items.length;
+    $(sel).innerHTML = items.map((it, i) => {
+      const bh = it.v / max * (h - 60), x = pad + i * bw + 4;
+      return `<rect x="${x}" y="${h - 30 - bh}" width="${bw - 8}" height="${bh}" rx="3" fill="${COLORS[levelFor(it.v / 100)]}"/>
+        <text x="${x + (bw - 8) / 2}" y="${h - 34 - bh}" text-anchor="middle">${Math.round(it.v)}</text>
+        <text x="${x + (bw - 8) / 2}" y="${h - 14}" text-anchor="middle">${it.l}</text>`;
+    }).join("");
+  }
+  function renderAnalytics() {
+    const base = { weather: "clear", surface: "dry", traffic: "medium", road_type: "urban", visibility_m: 8000, speed_limit_kph: 50, hour: 12 };
+    barChart("#chart-weather", Object.keys(W.weather).map(w => ({ l: w, v: localPredict({ ...base, weather: w, visibility_m: w === "fog" ? 800 : base.visibility_m }).risk_probability * 100 })));
+    barChart("#chart-hour", [0, 3, 6, 9, 12, 15, 18, 21].map(h => ({ l: h + "h", v: localPredict({ ...base, hour: h }).risk_probability * 100 })));
+  }
+
+  /* ---------- init ---------- */
+  async function init() {
+    if (!W) W = await (await fetch("risk_weights.json")).json();
+    fillSelect("weather", Object.keys(W.weather), "clear"); fillSelect("surface", Object.keys(W.surface), "dry");
+    fillSelect("traffic", Object.keys(W.traffic), "medium"); fillSelect("road_type", Object.keys(W.road_type), "urban");
+    show(await predict(readForm()));
+  }
+  const saved = sessionStorage.getItem("rs_user");
+  if (saved) { showApp(saved); init(); }
+})();
