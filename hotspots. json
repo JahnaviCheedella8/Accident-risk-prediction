@@ -1,0 +1,13 @@
+{
+  "_note": "SYNTHETIC DEMO DATA - not real accident statistics. Replace with real data before any real-world use.",
+  "hotspots": [
+    { "id": 1, "name": "Guntur Junction Bypass",   "lat": 16.3067, "lon": 80.4365, "incidents": 48, "risk": 0.82, "main_factor": "traffic" },
+    { "id": 2, "name": "Vijayawada NH16 Flyover",  "lat": 16.5062, "lon": 80.6480, "incidents": 61, "risk": 0.88, "main_factor": "speed" },
+    { "id": 3, "name": "Tenali Road Curve",        "lat": 16.2430, "lon": 80.6400, "incidents": 27, "risk": 0.61, "main_factor": "night_driving" },
+    { "id": 4, "name": "Chilakaluripet Stretch",   "lat": 16.0890, "lon": 80.1640, "incidents": 35, "risk": 0.70, "main_factor": "low_visibility" },
+    { "id": 5, "name": "Mangalagiri Ghat Section", "lat": 16.4300, "lon": 80.5680, "incidents": 22, "risk": 0.55, "main_factor": "road_surface" },
+    { "id": 6, "name": "Sattenapalli Crossing",    "lat": 16.3950, "lon": 80.1520, "incidents": 18, "risk": 0.42, "main_factor": "weather" },
+    { "id": 7, "name": "Bapatla Coastal Road",     "lat": 15.9040, "lon": 80.4670, "incidents": 31, "risk": 0.66, "main_factor": "weather" },
+    { "id": 8, "name": "Narasaraopet Ring Road",   "lat": 16.2350, "lon": 80.0490, "incidents": 14, "risk": 0.33, "main_factor": "traffic" }
+  ]
+}
