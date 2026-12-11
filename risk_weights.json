@@ -1,0 +1,12 @@
+{
+  "intercept": -3.8,
+  "weather": { "clear": 0.0, "cloudy": 0.1, "rain": 0.9, "fog": 1.2, "snow": 1.4, "storm": 1.7 },
+  "surface": { "dry": 0.0, "wet": 0.8, "icy": 1.6, "gravel": 0.9 },
+  "traffic": { "low": -0.2, "medium": 0.3, "high": 0.9 },
+  "road_type": { "highway": 0.4, "urban": 0.2, "rural": 0.5 },
+  "night": 0.8,
+  "visibility_deficit_per_km": 0.35,
+  "visibility_reference_m": 5000,
+  "speed_per_10kph_above_40": 0.12,
+  "levels": { "low": 0.25, "moderate": 0.5, "high": 0.75 }
+}
