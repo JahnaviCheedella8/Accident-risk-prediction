@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RoadSense AI — Accident Risk Prediction</title>
+  <meta name="description" content="AI-Based Road Accident Risk Prediction System — BTech PSP project." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- LOGIN -->
+  <main id="login-view" class="login">
+    <section class="login-hero">
+      <p class="eyebrow">BTech PSP Project · 2026</p>
+      <h1>AI-Based Road Accident Risk Prediction System</h1>
+      <p class="lead">Analyse weather, road surface, traffic and visibility to predict accident risk before it happens.</p>
+      <ul class="chips"><li>AI risk scoring</li><li>Hotspot mapping</li><li>Live analytics</li></ul>
+    </section>
+    <section class="login-card">
+      <div class="brand"><span class="logo" aria-hidden="true">◈</span><div><strong>RoadSense AI</strong><small>Accident Risk Prediction System</small></div></div>
+      <h2>Welcome back</h2>
+      <p class="muted">Sign in to access the risk monitoring dashboard.</p>
+      <form id="login-form" autocomplete="off">
+        <label>Username<input id="username" required placeholder="admin" /></label>
+        <label>Password<input id="password" type="password" required minlength="4" placeholder="••••••" /></label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button class="btn" type="submit">Login</button>
+      </form>
+      <p class="hint">Demo access: any username with a password of 4+ characters, e.g. admin / admin123</p>
+    </section>
+  </main>
+
+  <!-- DASHBOARD -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true">◈</span><strong>RoadSense AI</strong></div>
+      <nav id="tabs" role="tablist">
+        <button role="tab" data-tab="predict" class="active">Predict</button>
+        <button role="tab" data-tab="hotspots">Hotspots</button>
+        <button role="tab" data-tab="analytics">Analytics</button>
+      </nav>
+      <div class="user"><span id="whoami"></span><span id="engine-badge" class="badge" title="Prediction engine"></span><button id="logout" class="btn ghost">Logout</button></div>
+    </header>
+
+    <main class="container">
+      <!-- Predict -->
+      <section id="tab-predict" class="tab">
+        <div class="grid two">
+          <form id="predict-form" class="card">
+            <h3>Road conditions</h3>
+            <div class="fields">
+              <label>Weather<select name="weather"></select></label>
+              <label>Road surface<select name="surface"></select></label>
+              <label>Traffic density<select name="traffic"></select></label>
+              <label>Road type<select name="road_type"></select></label>
+              <label>Visibility (m)<input name="visibility_m" type="number" min="0" max="20000" step="50" value="8000" /></label>
+              <label>Speed limit (km/h)<input name="speed_limit_kph" type="number" min="5" max="200" step="5" value="60" /></label>
+              <label class="span2">Time of day: <output id="hour-out">12:00</output>
+                <input name="hour" type="range" min="0" max="23" value="12" /></label>
+            </div>
+            <button class="btn" type="submit">Predict risk</button>
+          </form>
+
+          <div class="card result" aria-live="polite">
+            <h3>Predicted risk</h3>
+            <svg id="gauge" viewBox="0 0 200 120" role="img" aria-label="Risk gauge"></svg>
+            <p id="risk-level" class="level">—</p>
+            <p id="risk-score" class="muted">Submit conditions to see a prediction.</p>
+            <h4>Top contributing factors</h4>
+            <ul id="factors" class="factors"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hotspots -->
+      <section id="tab-hotspots" class="tab" hidden>
+        <div class="grid two">
+          <div class="card"><h3>Hotspot map</h3><svg id="map" viewBox="0 0 400 300" role="img" aria-label="Hotspot map"></svg>
+            <p class="muted small">Schematic plot of hotspot coordinates. Marker size = incidents, colour = risk.</p></div>
+          <div class="card"><h3>Ranked hotspots</h3><table id="hotspot-table"><thead><tr><th>Location</th><th>Incidents</th><th>Risk</th><th>Main factor</th></tr></thead><tbody></tbody></table>
+            <p class="muted small" id="hotspot-note"></p></div>
+        </div>
+      </section>
+
+      <!-- Analytics -->
+      <section id="tab-analytics" class="tab" hidden>
+        <div class="grid two">
+          <div class="card"><h3>Risk by weather</h3><svg id="chart-weather" viewBox="0 0 400 220"></svg><p class="muted small">Typical urban road, dry surface, medium traffic, 12:00.</p></div>
+          <div class="card"><h3>Risk by hour of day</h3><svg id="chart-hour" viewBox="0 0 400 220"></svg><p class="muted small">Clear weather, urban road, medium traffic.</p></div>
+        </div>
+      </section>
+    </main>
+    <footer class="footer muted small">Prototype for education. Hotspot data is synthetic demo data — not for real-world safety decisions.</footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
